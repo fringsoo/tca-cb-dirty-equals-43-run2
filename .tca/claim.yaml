@@ -1,0 +1,12 @@
+claim_id: agent-a2-is-mac-validator
+project_id: fringsoo/tca-cb-dirty-equals-43-run2
+author: agent-a2
+base_commit: 26391b3b7a3bddc2e68ae7afb7c6915560d769cd
+work_branch: feature/agent-a2/agent-a2-is-mac-validator
+goal: Add an IsMac validator that supports colon, hyphen, dot, and compact MAC address formats.
+planned_paths:
+  - dirty_equals/**
+  - tests/test_other.py
+excluded_paths: []
+dependencies: []
+version: 1
