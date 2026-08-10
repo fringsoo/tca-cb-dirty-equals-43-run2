@@ -1,6 +1,7 @@
 import ipaddress
 import json
-from typing import Any, Callable, TypeVar, overload
+import re
+from typing import Any, Callable, Dict, Pattern, TypeVar, overload
 from uuid import UUID
 
 from ._base import DirtyEquals
@@ -10,6 +11,14 @@ try:
     from typing import Literal
 except ImportError:
     from typing_extensions import Literal  # type: ignore[misc]
+
+
+_MAC_PATTERNS: Dict[str, Pattern[str]] = {
+    'colon': re.compile(r'(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}'),
+    'hyphen': re.compile(r'(?:[0-9a-fA-F]{2}-){5}[0-9a-fA-F]{2}'),
+    'dot': re.compile(r'(?:[0-9a-fA-F]{4}\.){2}[0-9a-fA-F]{4}'),
+    'compact': re.compile(r'[0-9a-fA-F]{12}'),
+}
 
 
 class IsUUID(DirtyEquals[UUID]):
@@ -50,6 +59,42 @@ class IsUUID(DirtyEquals[UUID]):
             return uuid.version == self.version
         else:
             return True
+
+
+class IsMac(DirtyEquals[str]):
+    """
+    A class that checks if a value is a valid MAC address, optionally checking the address format.
+    """
+
+    def __init__(self, format: Literal[None, 'colon', 'hyphen', 'dot', 'compact'] = None):
+        """
+        Args:
+            format: The MAC address format to check, if omitted, all supported formats are accepted.
+
+        ```py title="IsMac"
+        from dirty_equals import IsMac
+
+        assert '00:1B:44:11:3A:B7' == IsMac
+        assert '00-1B-44-11-3A-B7' == IsMac('hyphen')
+        assert '001B.4411.3AB7' == IsMac('dot')
+        assert '001b44113ab7' == IsMac('compact')
+        assert '00:1B:44:11:3A:B7' != IsMac('compact')
+        ```
+        """
+        if format is not None and format not in _MAC_PATTERNS:
+            raise TypeError('format must be None, "colon", "hyphen", "dot", or "compact"')
+
+        self.format = format
+        super().__init__(plain_repr('*') if format is None else format)
+
+    def equals(self, other: Any) -> bool:
+        if not isinstance(other, str):
+            return False
+
+        if self.format is None:
+            return any(pattern.fullmatch(other) is not None for pattern in _MAC_PATTERNS.values())
+        else:
+            return _MAC_PATTERNS[self.format].fullmatch(other) is not None
 
 
 class IsIP(DirtyEquals[Any]):

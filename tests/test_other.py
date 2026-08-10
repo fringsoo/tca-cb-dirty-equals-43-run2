@@ -3,7 +3,7 @@ import uuid
 
 import pytest
 
-from dirty_equals import FunctionCheck, IsIP, IsJson, IsUUID
+from dirty_equals import FunctionCheck, IsIP, IsJson, IsMac, IsUUID
 
 
 @pytest.mark.parametrize(
@@ -54,6 +54,62 @@ def test_is_uuid4_false_repr():
     with pytest.raises(AssertionError):
         assert '123' == is_uuid
     assert str(is_uuid) == 'IsUUID(4)'
+
+
+@pytest.mark.parametrize(
+    'other,dirty',
+    [
+        ('00:1B:44:11:3A:B7', IsMac()),
+        ('00:1B:44:11:3A:B7', IsMac),
+        ('00:1b:44:11:3a:b7', IsMac('colon')),
+        ('00-1B-44-11-3A-B7', IsMac()),
+        ('00-1b-44-11-3a-b7', IsMac('hyphen')),
+        ('001B.4411.3AB7', IsMac()),
+        ('001b.4411.3ab7', IsMac('dot')),
+        ('001B44113AB7', IsMac()),
+        ('001b44113ab7', IsMac('compact')),
+    ],
+)
+def test_is_mac_true(other, dirty):
+    assert other == dirty
+
+
+@pytest.mark.parametrize(
+    'other,dirty',
+    [
+        ('not a mac address', IsMac()),
+        (b'\x00\x1bD\x11:\xb7', IsMac()),
+        ('00:1B:44:11:3A', IsMac()),
+        ('00:1B:44:11:3A:B7:22', IsMac()),
+        ('00:1B:44:11:3A:BG', IsMac()),
+        ('00:1B:44-11:3A:B7', IsMac()),
+        ('00-1B-44-11-3A-B7', IsMac('colon')),
+        ('001B.4411.3AB7', IsMac('hyphen')),
+        ('001b44113ab7', IsMac('dot')),
+        ('00:1B:44:11:3A:B7', IsMac('compact')),
+    ],
+)
+def test_is_mac_false(other, dirty):
+    assert other != dirty
+
+
+def test_is_mac_false_repr():
+    is_mac = IsMac()
+    with pytest.raises(AssertionError):
+        assert '123' == is_mac
+    assert str(is_mac) == 'IsMac(*)'
+
+
+def test_is_mac_format_false_repr():
+    is_mac = IsMac('colon')
+    with pytest.raises(AssertionError):
+        assert '001b44113ab7' == is_mac
+    assert str(is_mac) == "IsMac('colon')"
+
+
+def test_is_mac_invalid_format():
+    with pytest.raises(TypeError, match='format must be None, "colon", "hyphen", "dot", or "compact"'):
+        IsMac('slash')
 
 
 @pytest.mark.parametrize(

@@ -18,7 +18,7 @@ from ._numeric import (
     IsPositiveFloat,
     IsPositiveInt,
 )
-from ._other import FunctionCheck, IsIP, IsJson, IsUUID
+from ._other import FunctionCheck, IsIP, IsJson, IsMac, IsUUID
 from ._sequence import Contains, HasLen, IsList, IsListOrTuple, IsTuple
 from ._strings import IsAnyStr, IsBytes, IsStr
 
@@ -69,6 +69,7 @@ __all__ = (
     'FunctionCheck',
     'IsIP',
     'IsJson',
+    'IsMac',
     'IsUUID',
     # strings
     'IsStr',
