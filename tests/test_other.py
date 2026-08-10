@@ -143,6 +143,8 @@ def test_is_ip_true(other, dirty):
         ('192.168.0.1/24', IsIP(4, netmask=16)),
         ('192.168.0.1', IsIP(4, netmask=24)),
         ('2001:db8::/64', IsIP(6, netmask=48)),
+        ('210.115.28.193/12', IsIP(version=6, netmask='255.255.255.0')),
+        ('192.168.0.1/24', IsIP(4, netmask='not a netmask')),
     ],
 )
 def test_is_ip_false(other, dirty):

@@ -132,21 +132,18 @@ class IsIP(DirtyEquals[Any]):
 
         self.version = version
         self.netmask = netmask
-        self._netmask = self._prepare_netmask(version, netmask) if netmask is not None else None
         super().__init__(Omit if version is None else version, netmask=Omit if netmask is None else netmask)
 
     def equals(self, other: Any) -> bool:
         network = ipaddress.ip_network(other, strict=False)
         if self.version is not None and network.version != self.version:
             return False
-        if self._netmask is not None and network.netmask != self._netmask:
+        if self.netmask is not None and network.netmask != self._prepare_netmask(self.version, self.netmask):
             return False
         return True
 
     @staticmethod
-    def _prepare_netmask(
-        version: Literal[4, 6, None], netmask: Any
-    ) -> Any:
+    def _prepare_netmask(version: Literal[4, 6, None], netmask: Any) -> Any:
         if version == 4:
             return IsIP._prepare_ipv4_netmask(netmask)
         elif version == 6:
