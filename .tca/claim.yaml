@@ -1,0 +1,14 @@
+claim_id: agent-a1-add-isip-validator
+project_id: fringsoo/tca-cb-dirty-equals-43-run2
+author: agent-a1
+base_commit: 26391b3b7a3bddc2e68ae7afb7c6915560d769cd
+work_branch: feature/agent-a1/agent-a1-add-isip-validator
+goal: Add an IsIP validator for IP address and network validation.
+planned_paths:
+  - dirty_equals/__init__.py
+  - dirty_equals/_other.py
+  - tests/test_other.py
+  - docs/types/other.md
+excluded_paths: []
+dependencies: []
+version: 1
