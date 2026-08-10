@@ -1,0 +1,13 @@
+claim_id: agent-a1-fix-isip-netmask-lazy
+project_id: fringsoo/tca-cb-dirty-equals-43-run2
+author: agent-a1
+base_commit: 26391b3b7a3bddc2e68ae7afb7c6915560d769cd
+work_branch: feature/agent-a1/agent-a1-fix-isip-netmask-lazy
+goal: Move IsIP netmask parsing to comparison time so invalid cross-version masks compare false.
+planned_paths:
+  - dirty_equals/_other.py
+  - tests/test_other.py
+excluded_paths: []
+dependencies:
+  - agent-a1-add-isip-validator
+version: 1
