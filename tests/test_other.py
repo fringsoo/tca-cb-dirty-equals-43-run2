@@ -1,8 +1,9 @@
+import ipaddress
 import uuid
 
 import pytest
 
-from dirty_equals import FunctionCheck, IsJson, IsUUID
+from dirty_equals import FunctionCheck, IsIP, IsJson, IsUUID
 
 
 @pytest.mark.parametrize(
@@ -53,6 +54,86 @@ def test_is_uuid4_false_repr():
     with pytest.raises(AssertionError):
         assert '123' == is_uuid
     assert str(is_uuid) == 'IsUUID(4)'
+
+
+@pytest.mark.parametrize(
+    'other,dirty',
+    [
+        ('192.168.0.1', IsIP()),
+        ('192.168.0.1', IsIP),
+        ('192.168.0.0/24', IsIP()),
+        (b'\xc0\xa8\x00\x01', IsIP(4)),
+        (int(ipaddress.IPv4Address('192.168.0.1')), IsIP(4)),
+        (ipaddress.IPv4Address('192.168.0.1'), IsIP(4)),
+        (ipaddress.IPv4Network('192.168.0.0/24'), IsIP(4)),
+        ('2001:db8::1', IsIP(6)),
+        (ipaddress.IPv6Address('2001:db8::1').packed, IsIP(6)),
+        (ipaddress.IPv6Address('2001:db8::1'), IsIP(6)),
+        (ipaddress.IPv6Network('2001:db8::/64'), IsIP(6)),
+    ],
+)
+def test_is_ip_true(other, dirty):
+    assert other == dirty
+
+
+@pytest.mark.parametrize(
+    'other,dirty',
+    [
+        ('foobar', IsIP()),
+        ([1, 2, 3], IsIP()),
+        (2**128, IsIP()),
+        ('192.168.0.1', IsIP(6)),
+        ('2001:db8::1', IsIP(4)),
+        ('192.168.0.1/24', IsIP(4, netmask=16)),
+        ('192.168.0.1', IsIP(4, netmask=24)),
+        ('2001:db8::/64', IsIP(6, netmask=48)),
+    ],
+)
+def test_is_ip_false(other, dirty):
+    assert other != dirty
+
+
+@pytest.mark.parametrize(
+    'other,dirty',
+    [
+        ('192.168.0.1/24', IsIP(4, netmask=24)),
+        ('192.168.0.1/24', IsIP(4, netmask='24')),
+        ('192.168.0.1/24', IsIP(4, netmask='255.255.255.0')),
+        ('192.168.0.1/24', IsIP(4, netmask='0.0.0.255')),
+        ('192.168.0.1/24', IsIP(4, netmask=b'\xff\xff\xff\x00')),
+        ('192.168.0.1/24', IsIP(4, netmask=ipaddress.IPv4Address('255.255.255.0'))),
+        ('2001:db8::1/64', IsIP(6, netmask=64)),
+        ('2001:db8::1/64', IsIP(6, netmask='64')),
+        ('2001:db8::1/64', IsIP(6, netmask='ffff:ffff:ffff:ffff::')),
+        ('2001:db8::1/64', IsIP(6, netmask=ipaddress.IPv6Address('ffff:ffff:ffff:ffff::'))),
+    ],
+)
+def test_is_ip_netmask_true(other, dirty):
+    assert other == dirty
+
+
+def test_is_ip_false_repr():
+    is_ip = IsIP()
+    with pytest.raises(AssertionError):
+        assert 'not an ip address' == is_ip
+    assert str(is_ip) == 'IsIP()'
+
+
+def test_is_ip4_netmask_false_repr():
+    is_ip = IsIP(4, netmask='255.255.255.0')
+    with pytest.raises(AssertionError):
+        assert '192.168.0.1/16' == is_ip
+    assert str(is_ip) == "IsIP(4, netmask='255.255.255.0')"
+
+
+def test_is_ip_netmask_requires_version():
+    with pytest.raises(TypeError, match='To check the netmask you must specify the IP version'):
+        IsIP(netmask=24)
+
+
+def test_is_ip_invalid_version():
+    with pytest.raises(TypeError, match='version must be None, 4, or 6'):
+        IsIP(5)
 
 
 @pytest.mark.parametrize('json_value', ['null', '"xyz"', '[1, 2, 3]', '{"a": 1}'])

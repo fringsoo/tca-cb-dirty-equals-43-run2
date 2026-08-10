@@ -1,9 +1,10 @@
+import ipaddress
 import json
 from typing import Any, Callable, TypeVar, overload
 from uuid import UUID
 
 from ._base import DirtyEquals
-from ._utils import plain_repr
+from ._utils import Omit, plain_repr
 
 try:
     from typing import Literal
@@ -49,6 +50,89 @@ class IsUUID(DirtyEquals[UUID]):
             return uuid.version == self.version
         else:
             return True
+
+
+class IsIP(DirtyEquals[Any]):
+    """
+    A class that checks if a value is a valid IP address or network, optionally checking IP version and netmask.
+    """
+
+    def __init__(self, version: Literal[None, 4, 6] = None, *, netmask: Any = None):
+        """
+        Args:
+            version: The IP version to check, if omitted, both IPv4 and IPv6 are accepted.
+            netmask: The netmask to check, requires `version` to be set to `4` or `6`.
+
+        Values are parsed with [`ipaddress.ip_network(value, strict=False)`][ipaddress.ip_network], so addresses,
+        networks, strings, bytes, integers, and existing `ipaddress` objects are supported.
+
+        ```py title="IsIP"
+        import ipaddress
+        from dirty_equals import IsIP
+
+        assert '192.168.0.1' == IsIP
+        assert b'\xc0\xa8\x00\x01' == IsIP(4)
+        assert '2001:db8::1' == IsIP(6)
+        assert ipaddress.IPv4Address('192.168.0.1') == IsIP(4)
+        assert ipaddress.IPv4Network('192.168.0.0/24') == IsIP(4, netmask=24)
+        assert '192.168.0.1/24' == IsIP(4, netmask='255.255.255.0')
+        assert '2001:db8::/64' == IsIP(6, netmask='ffff:ffff:ffff:ffff::')
+        assert '192.168.0.1' != IsIP(6)
+        ```
+        """
+        if version not in (None, 4, 6):
+            raise TypeError('version must be None, 4, or 6')
+        if netmask is not None and version is None:
+            raise TypeError('To check the netmask you must specify the IP version')
+
+        self.version = version
+        self.netmask = netmask
+        self._netmask = self._prepare_netmask(version, netmask) if netmask is not None else None
+        super().__init__(Omit if version is None else version, netmask=Omit if netmask is None else netmask)
+
+    def equals(self, other: Any) -> bool:
+        network = ipaddress.ip_network(other, strict=False)
+        if self.version is not None and network.version != self.version:
+            return False
+        if self._netmask is not None and network.netmask != self._netmask:
+            return False
+        return True
+
+    @staticmethod
+    def _prepare_netmask(
+        version: Literal[4, 6, None], netmask: Any
+    ) -> Any:
+        if version == 4:
+            return IsIP._prepare_ipv4_netmask(netmask)
+        elif version == 6:
+            return IsIP._prepare_ipv6_netmask(netmask)
+        else:
+            raise TypeError('To check the netmask you must specify the IP version')
+
+    @staticmethod
+    def _prepare_ipv4_netmask(netmask: Any) -> ipaddress.IPv4Address:
+        try:
+            return ipaddress.IPv4Network(('0.0.0.0', netmask)).netmask
+        except (ipaddress.NetmaskValueError, TypeError, AttributeError):
+            mask = ipaddress.IPv4Address(netmask)
+            prefixlen = IsIP._prefixlen_from_netmask(int(mask), 32, netmask)
+            return ipaddress.IPv4Network(('0.0.0.0', prefixlen)).netmask
+
+    @staticmethod
+    def _prepare_ipv6_netmask(netmask: Any) -> ipaddress.IPv6Address:
+        try:
+            return ipaddress.IPv6Network(('::', netmask)).netmask
+        except (ipaddress.NetmaskValueError, TypeError, AttributeError):
+            mask = ipaddress.IPv6Address(netmask)
+            prefixlen = IsIP._prefixlen_from_netmask(int(mask), 128, netmask)
+            return ipaddress.IPv6Network(('::', prefixlen)).netmask
+
+    @staticmethod
+    def _prefixlen_from_netmask(mask: int, max_prefixlen: int, original_netmask: Any) -> int:
+        inverted_mask = mask ^ ((1 << max_prefixlen) - 1)
+        if inverted_mask & (inverted_mask + 1):
+            raise ValueError(f'{original_netmask!r} is not a valid netmask')
+        return max_prefixlen - inverted_mask.bit_length()
 
 
 AnyJson = object
